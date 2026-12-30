@@ -1,0 +1,11 @@
+name = "amma-pantry-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "amma-pantry-db"
+database_id = "f5604b81-04ac-4d9d-9e41-413be844c3c2"
+migrations_dir = "migrations"
+[vars]
+SESSION_DURATION_DAYS = "7"

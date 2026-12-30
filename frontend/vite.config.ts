@@ -7,7 +7,7 @@ const base = process.env.GITHUB_ACTIONS ? '/amma-pantry/' : '/'
 
 export default defineConfig({
   plugins: [vue()],
-  base: '/amma-pantry/',
+  base,
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

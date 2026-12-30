@@ -1,10 +1,10 @@
 # Amma's Pantry 🥬
 
-A simple household inventory application to help Amma track groceries, vegetables, cosmetics and other household items.
+A household inventory application to help Amma track groceries, vegetables, cosmetics and other household items.
 
-The first milestone is a **frontend MVP** built with Vue 3, TypeScript, Vite and Pinia. It uses browser local storage for development, so you can try the app without setting up a database or paying for hosting.
+The app has a Vue 3, TypeScript, Vite and Pinia frontend and a Cloudflare Workers + D1 backend. The frontend uses the Worker API when `VITE_API_BASE_URL` is configured. The shopping list is currently saved in browser local storage and does not sync across devices.
 
-> Important: This starter version stores data in the browser on the device where it is used. It does not yet sync between phones or tablets. Cloudflare Workers + D1 integration is planned for the next milestone.
+> Production deployment is a separate step: verify the remote D1 database and migrations, configure Worker secrets, deploy the Worker, and set the GitHub Actions variable described below before deploying the Pages frontend.
 
 ## 1. What is included?
 
@@ -28,7 +28,8 @@ The first milestone is a **frontend MVP** built with Vue 3, TypeScript, Vite and
 | Pinia | Share inventory and shopping state between screens |
 | Vue Router | Navigate between pages |
 | Lucide Vue Next | Consistent icons |
-| Browser localStorage | Temporary local persistence for the frontend MVP |
+| Cloudflare Workers + D1 | API and shared inventory data |
+| Browser localStorage | Shopping-list persistence on the current device |
 
 ## 3. Requirements
 
@@ -52,6 +53,8 @@ If `node` or `npm` is not recognised, install Node.js from https://nodejs.org/ a
 ## 4. Run the application locally
 
 Open a terminal in the `amma-pantry` folder.
+
+Set `VITE_API_BASE_URL=http://127.0.0.1:8787` in `frontend/.env.local` (start from `frontend/.env.example`). In a second terminal, start the Worker from `backend/` with `npm ci` and `npm run dev`.
 
 ```bash
 cd frontend
@@ -102,21 +105,20 @@ amma-pantry/
 │       ├── services/      # Data access layer
 │       ├── router/        # Page routes
 │       └── types/         # TypeScript data types
-├── backend/               # Reserved for Cloudflare Worker + D1
+├── backend/               # Cloudflare Worker API, D1 migrations and auth
 ├── docs/                  # Product and technical documentation
 └── README.md
 ```
 
-## 7. How the frontend currently saves data
+## 7. How the app saves data
 
-For this first milestone, the app uses `localStorage` through the service layer.
+Inventory, purchases, usage, discard records and history use the Worker API configured by `VITE_API_BASE_URL`. The shopping list still uses browser `localStorage`.
 
-- Purchases are saved in the browser.
-- Usage updates reduce the available quantity.
-- Shopping-list changes are saved in the browser.
-- Refreshing the page should retain the data on that browser.
+- Configure `VITE_API_BASE_URL` in `frontend/.env.local` for local development.
+- Do not put PINs, hashes, setup secrets or Cloudflare credentials in frontend environment variables.
+- Shopping-list records are browser- and device-specific until shopping-list API support is implemented.
 
-This is a development approach, not the final cloud architecture. Clearing browser data can remove local records. Do not use this version as the only copy of important household records.
+Do not treat browser-local shopping data as a backup. Clearing browser data can remove those records.
 
 ## 8. How to add a purchase
 
@@ -144,35 +146,29 @@ The app consumes the oldest available batch first (FIFO: First In, First Out). T
 
 ### GitHub Pages
 
-The frontend is designed to be deployed as a static website.
+The frontend is deployed as a static website using `.github/workflows/deploy.yml`.
 
-1. Create a GitHub repository named `amma-pantry`.
-2. Push this project to GitHub.
-3. In the repository settings, open **Pages** and select **GitHub Actions** as the build and deployment source.
-4. The workflow is already included at `.github/workflows/deploy.yml`. Push to the `main` branch to trigger deployment.
+1. Deploy and verify the Cloudflare Worker and its remote D1 database first.
+2. In GitHub, open **Settings → Secrets and variables → Actions → Variables**.
+3. Add a repository variable named `VITE_API_BASE_URL` with the deployed HTTPS Worker origin, without a trailing slash. This URL is public and is not a secret.
+4. In repository **Settings → Pages**, choose **GitHub Actions** as the source.
+5. Push the reviewed release to `main` or run the workflow manually. The workflow fails before building if the API URL is missing or not HTTPS.
+6. Confirm the GitHub Actions deployment succeeds, then test login, inventory, purchase, usage, discard, history and logout on the deployed site.
 
-The router uses hash history so deep links work on static hosting.
+The router uses hash history, and Vite uses `/amma-pantry/` as the GitHub Pages base path.
 
-If the repository URL is `https://YOUR_USERNAME.github.io/amma-pantry/`, set the Vite base path to `/amma-pantry/` in `frontend/vite.config.ts` (already configured for this repository name).
+Do not deploy the frontend with a localhost API URL. A GitHub Pages site is public even if the repository is private.
 
-### Cloud backend (next milestone)
+### Cloudflare Worker + D1
 
-The planned architecture is:
+The backend deployment configuration is in `backend/wrangler.toml`. Before a remote deployment:
 
-```text
-Mobile / Tablet
-      |
-      v
-GitHub Pages (Vue PWA)
-      |
-      v
-Cloudflare Worker (REST API)
-      |
-      v
-Cloudflare D1 (SQLite database)
-```
-
-The API base URL will be configured through `VITE_API_BASE_URL`. Until a Worker is deployed, the app uses local browser storage.
+1. Verify the configured D1 database ID and remote migration status before applying migrations.
+2. From `backend/`, review `npx wrangler d1 migrations list amma-pantry-db --remote`, then apply pending migrations to the intended database with `npx wrangler d1 migrations apply amma-pantry-db --remote`.
+3. Set `PANTRY_PIN_HASH` and `PANTRY_SETUP_SECRET` as Worker secrets with Wrangler; never commit them.
+4. Deploy the Worker and confirm `/api/health`.
+5. Initialize authentication once, then verify PIN login, protected requests and logout.
+6. Keep the Worker CORS allow-list limited to the exact production site origin.
 
 ## 11. Important product rules
 
@@ -198,9 +194,13 @@ Vite normally offers another port. Use the URL printed in the terminal.
 
 Save the file, wait for Vite to reload, and refresh the browser. If needed, stop and restart `npm run dev`.
 
-### Data disappeared
+### Inventory does not load after deployment
 
-The first version stores data in browser local storage. Check that you are using the same browser and origin. Browser data clearing or using a different device will result in a different local inventory.
+Confirm the GitHub Actions repository variable `VITE_API_BASE_URL` is set to the deployed HTTPS Worker origin and that the Worker allows `https://vignesh-2706.github.io` in CORS.
+
+### Shopping-list data differs between devices
+
+The shopping list is currently stored locally in each browser. It is not synced to D1.
 
 ## 13. Next milestones
 
@@ -208,9 +208,11 @@ The first version stores data in browser local storage. Check that you are using
 - [x] Local sample inventory and interactions
 - [x] Purchase batches and FIFO usage
 - [x] Shopping list and history
-- [ ] Cloudflare Worker REST API
-- [ ] Cloudflare D1 schema and migrations
-- [ ] PIN-based access
+- [x] Cloudflare Worker REST API
+- [x] Cloudflare D1 schema and migrations
+- [x] PIN-based access
+- [ ] Production Worker and GitHub Pages release verification
+- [ ] Shopping-list API and cross-device sync
 - [ ] Cloud sync and offline change queue
 - [ ] Scheduled reminders / push notifications
 - [ ] Multi-household support

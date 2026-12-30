@@ -1,133 +1,236 @@
-import type { InventoryItem, InventoryTransaction, PurchaseBatch, ShoppingItem } from '@/types/inventory'
 
-const KEYS = {
-  items: 'amma-pantry-items-v1',
-  batches: 'amma-pantry-batches-v1',
-  transactions: 'amma-pantry-transactions-v1',
-  shopping: 'amma-pantry-shopping-v1',
+import type {
+  Category,
+  InventoryItem,
+  InventoryTransaction,
+  PurchaseBatch,
+  ShoppingItem,
+  Unit,
+  StorageLocation,
+} from '@/types/inventory'
+import { apiRequest } from './api'
+
+interface CategoryResponse {
+  id: string
+  name: Category
+  icon: string | null
 }
 
-function read<T>(key: string, fallback: T): T {
+interface BatchResponse {
+  id: string
+  item_id: string
+  purchased_quantity: number
+  remaining_quantity: number
+  purchase_date: string
+  expiry_date: string | null
+  price: number | null
+  notes: string | null
+}
+
+interface InventoryResponse {
+  id: string
+  name: string
+  unit: string
+  category_id: string
+  category_name: string
+  minimum_quantity: number
+  storage_location: string | null
+  freshness_days: number | null
+  current_quantity: number
+  batches: string | BatchResponse[]
+}
+
+interface HistoryResponseRow {
+  id: string
+  item_id: string
+  batch_id: string | null
+  transaction_type: string
+  quantity: number
+  transaction_date: string
+  note: string | null
+}
+
+const SHOPPING_KEY = 'amma-pantry-shopping-v1'
+
+const readShopping = (): ShoppingItem[] => {
   try {
-    const value = localStorage.getItem(key)
-    return value ? (JSON.parse(value) as T) : fallback
+    return JSON.parse(localStorage.getItem(SHOPPING_KEY) || '[]')
   } catch {
-    return fallback
+    return []
   }
 }
-function write<T>(key: string, value: T) {
-  localStorage.setItem(key, JSON.stringify(value))
+
+const writeShopping = (items: ShoppingItem[]) => {
+  localStorage.setItem(SHOPPING_KEY, JSON.stringify(items))
 }
-const id = () => crypto.randomUUID()
-const today = () => new Date().toISOString().slice(0, 10)
 
-const sampleItems: InventoryItem[] = [
-  { id:'item-tomato', name:'Tomato', category:'Vegetables', unit:'g', minimumQuantity:250, storage:'Refrigerator', freshnessDays:6 },
-  { id:'item-onion', name:'Onion', category:'Vegetables', unit:'kg', minimumQuantity:0.5, storage:'Outside storage', freshnessDays:20 },
-  { id:'item-spinach', name:'Spinach', category:'Vegetables', unit:'bunch', minimumQuantity:1, storage:'Refrigerator', freshnessDays:3 },
-  { id:'item-potato', name:'Potato', category:'Vegetables', unit:'kg', minimumQuantity:0.5, storage:'Outside storage', freshnessDays:21 },
-  { id:'item-milk', name:'Milk', category:'Dairy', unit:'ml', minimumQuantity:500, storage:'Refrigerator' },
-  { id:'item-rice', name:'Rice', category:'Groceries', unit:'kg', minimumQuantity:1, storage:'Kitchen shelf' },
-  { id:'item-sugar', name:'Sugar', category:'Groceries', unit:'g', minimumQuantity:500, storage:'Kitchen shelf' },
-  { id:'item-shampoo', name:'Shampoo', category:'Cosmetics', unit:'bottles', minimumQuantity:1, storage:'Bathroom' },
-  { id:'item-detergent', name:'Detergent', category:'Cleaning', unit:'kg', minimumQuantity:1, storage:'Kitchen shelf' },
-]
+export async function getCategories(): Promise<CategoryResponse[]> {
+  return apiRequest<CategoryResponse[]>('/api/categories')
+}
 
-const sampleBatches: PurchaseBatch[] = [
-  { id:'batch-tomato', itemId:'item-tomato', purchasedQuantity:1000, remainingQuantity:750, purchaseDate:today(), price:40 },
-  { id:'batch-onion', itemId:'item-onion', purchasedQuantity:2, remainingQuantity:2, purchaseDate:today() },
-  { id:'batch-spinach', itemId:'item-spinach', purchasedQuantity:2, remainingQuantity:1, purchaseDate:today() },
-  { id:'batch-potato', itemId:'item-potato', purchasedQuantity:2, remainingQuantity:1.5, purchaseDate:today() },
-  { id:'batch-milk', itemId:'item-milk', purchasedQuantity:1000, remainingQuantity:500, purchaseDate:today(), expiryDate:today() },
-  { id:'batch-rice', itemId:'item-rice', purchasedQuantity:5, remainingQuantity:5, purchaseDate:today() },
-  { id:'batch-sugar', itemId:'item-sugar', purchasedQuantity:1000, remainingQuantity:250, purchaseDate:today() },
-  { id:'batch-shampoo', itemId:'item-shampoo', purchasedQuantity:1, remainingQuantity:1, purchaseDate:today() },
-  { id:'batch-detergent', itemId:'item-detergent', purchasedQuantity:2, remainingQuantity:2, purchaseDate:today() },
-]
+export async function getItems(): Promise<InventoryItem[]> {
+  const rows = await apiRequest<InventoryResponse[]>('/api/inventory')
 
-export function getItems() {
-  const existing = localStorage.getItem(KEYS.items)
-  if (!existing) {
-    write(KEYS.items, sampleItems)
-    write(KEYS.batches, sampleBatches)
-    write<InventoryTransaction[]>(KEYS.transactions, [
-      { id:'txn-demo', itemId:'item-tomato', batchId:'batch-tomato', type:'CONSUMED', quantity:250, date:today(), note:'Sample usage' },
-    ])
+  return rows.map(row => ({
+    id: row.id,
+    name: row.name,
+    category: row.category_name as Category,
+    unit: row.unit as Unit,
+    minimumQuantity: row.minimum_quantity,
+    storage: (row.storage_location || 'Kitchen shelf') as StorageLocation,
+    freshnessDays: row.freshness_days ?? undefined,
+  }))
+}
+
+export async function getBatches(): Promise<PurchaseBatch[]> {
+  const rows = await apiRequest<InventoryResponse[]>('/api/inventory')
+
+  return rows.flatMap(row => {
+    const parsed: BatchResponse[] =
+      typeof row.batches === 'string'
+        ? JSON.parse(row.batches)
+        : row.batches
+
+    return parsed.map(batch => ({
+      id: batch.id,
+      itemId: batch.item_id,
+      purchasedQuantity: batch.purchased_quantity,
+      remainingQuantity: batch.remaining_quantity,
+      purchaseDate: batch.purchase_date,
+      expiryDate: batch.expiry_date ?? undefined,
+      price: batch.price ?? undefined,
+      notes: batch.notes ?? undefined,
+    }))
+  })
+}
+
+export async function getTransactions(): Promise<InventoryTransaction[]> {
+  const rows = await apiRequest<HistoryResponseRow[]>('/api/history?limit=100')
+
+  if (!Array.isArray(rows)) {
+    throw new Error('The history API returned an unexpected response.')
   }
-  return read<InventoryItem[]>(KEYS.items, [])
-}
-export function saveItems(items: InventoryItem[]) { write(KEYS.items, items) }
-export function getBatches() { getItems(); return read<PurchaseBatch[]>(KEYS.batches, []) }
-export function saveBatches(batches: PurchaseBatch[]) { write(KEYS.batches, batches) }
-export function getTransactions() { getItems(); return read<InventoryTransaction[]>(KEYS.transactions, []) }
-export function saveTransactions(transactions: InventoryTransaction[]) { write(KEYS.transactions, transactions) }
-export function getShoppingItems() { return read<ShoppingItem[]>(KEYS.shopping, []) }
-export function saveShoppingItems(items: ShoppingItem[]) { write(KEYS.shopping, items) }
 
-export function createPurchase(input: {
-  name: string; category: InventoryItem['category']; quantity: number; unit: InventoryItem['unit']
-  minimumQuantity: number; storage: InventoryItem['storage']; freshnessDays?: number
-  purchaseDate: string; expiryDate?: string; price?: number; notes?: string
-}) {
-  const items = getItems()
-  let item = items.find((entry) => entry.name.toLowerCase() === input.name.trim().toLowerCase())
+  return rows.map(row => ({
+    id: String(row.id),
+    itemId: String(row.item_id),
+    batchId: row.batch_id ? String(row.batch_id) : undefined,
+    type: String(row.transaction_type) as InventoryTransaction['type'],
+    quantity: Number(row.quantity),
+    date: String(row.transaction_date),
+    note: row.note ? String(row.note) : undefined,
+  }))
+}
+
+export async function createPurchase(input: {
+  name: string
+  category: Category
+  quantity: number
+  unit: Unit
+  minimumQuantity: number
+  storage: StorageLocation
+  freshnessDays?: number
+  purchaseDate: string
+  expiryDate?: string
+  price?: number
+  notes?: string
+}): Promise<void> {
+  const items = await getItems()
+
+  let item = items.find(
+    entry => entry.name.toLowerCase() === input.name.trim().toLowerCase()
+  )
+
   if (!item) {
-    item = {
-      id: id(), name: input.name.trim(), category: input.category, unit: input.unit,
-      minimumQuantity: input.minimumQuantity, storage: input.storage, freshnessDays: input.freshnessDays,
+    const categories = await getCategories()
+    const category = categories.find(entry => entry.name === input.category)
+
+    if (!category) {
+      throw new Error('Selected category was not found.')
     }
-    items.push(item)
-    saveItems(items)
-  } else {
-    // Existing catalogue item keeps its master settings; each purchase remains a separate batch.
+
+    const created = await apiRequest<{ id: string }>('/api/items', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: input.name.trim(),
+        category_id: category.id,
+        unit: input.unit,
+        minimum_quantity: input.minimumQuantity,
+        storage_location: input.storage,
+        freshness_days: input.freshnessDays ?? null,
+      }),
+    })
+
+    item = {
+      id: created.id,
+      name: input.name.trim(),
+      category: input.category,
+      unit: input.unit,
+      minimumQuantity: input.minimumQuantity,
+      storage: input.storage,
+      freshnessDays: input.freshnessDays,
+    }
   }
-  const batches = getBatches()
-  const batch: PurchaseBatch = {
-    id: id(), itemId: item.id, purchasedQuantity: input.quantity, remainingQuantity: input.quantity,
-    purchaseDate: input.purchaseDate, expiryDate: input.expiryDate, price: input.price, notes: input.notes,
-  }
-  batches.push(batch)
-  saveBatches(batches)
-  const transactions = getTransactions()
-  transactions.unshift({ id:id(), itemId:item.id, batchId:batch.id, type:'PURCHASED', quantity:input.quantity, date:input.purchaseDate })
-  saveTransactions(transactions)
-  return item
+
+  await apiRequest('/api/purchases', {
+    method: 'POST',
+    body: JSON.stringify({
+      item_id: item.id,
+      quantity: input.quantity,
+      purchase_date: input.purchaseDate,
+      expiry_date: input.expiryDate || null,
+      price: input.price ?? null,
+      notes: input.notes ?? null,
+    }),
+  })
 }
 
-export function recordUsage(itemId: string, quantity: number, type: 'CONSUMED' | 'DISCARDED', note = '') {
-  const batches = getBatches().sort((a,b) => a.purchaseDate.localeCompare(b.purchaseDate))
-  const available = batches.filter((batch) => batch.itemId === itemId && batch.remainingQuantity > 0)
-    .reduce((sum, batch) => sum + batch.remainingQuantity, 0)
-  if (quantity <= 0 || quantity > available + 0.000001) throw new Error('Enter a quantity that is available in stock.')
-  let remaining = quantity
-  const changed: PurchaseBatch[] = []
-  for (const batch of batches) {
-    if (batch.itemId !== itemId || remaining <= 0) continue
-    const deducted = Math.min(batch.remainingQuantity, remaining)
-    batch.remainingQuantity = Number((batch.remainingQuantity - deducted).toFixed(3))
-    remaining = Number((remaining - deducted).toFixed(3))
-    changed.push(batch)
-  }
-  saveBatches(batches)
-  const itemTransactions = getTransactions()
-  itemTransactions.unshift({ id:id(), itemId, type, quantity, date:today(), note })
-  saveTransactions(itemTransactions)
-  return changed
+export async function recordUsage(
+  itemId: string,
+  quantity: number,
+  type: 'CONSUMED' | 'DISCARDED',
+  note = '',
+): Promise<void> {
+  await apiRequest(type === 'CONSUMED' ? '/api/usage' : '/api/discard', {
+    method: 'POST',
+    body: JSON.stringify({
+      item_id: itemId,
+      quantity,
+      note,
+    }),
+  })
 }
 
-export function addShoppingItem(item: Omit<ShoppingItem, 'id' | 'createdAt' | 'completed'>) {
-  const list = getShoppingItems()
-  list.push({ ...item, id:id(), createdAt:today(), completed:false })
-  saveShoppingItems(list)
+// Shopping list remains local for this integration stage.
+export function getShoppingItems(): ShoppingItem[] {
+  return readShopping()
 }
+
+export function saveShoppingItems(items: ShoppingItem[]) {
+  writeShopping(items)
+}
+
+export function addShoppingItem(
+  item: Omit<ShoppingItem, 'id' | 'createdAt' | 'completed'>
+) {
+  const list = readShopping()
+  list.push({
+    ...item,
+    id: crypto.randomUUID(),
+    createdAt: new Date().toISOString().slice(0, 10),
+    completed: false,
+  })
+  writeShopping(list)
+}
+
 export function toggleShoppingItem(itemId: string) {
-  const list = getShoppingItems().map((item) => item.id === itemId ? { ...item, completed:!item.completed } : item)
-  saveShoppingItems(list)
+  writeShopping(
+    readShopping().map(item =>
+      item.id === itemId ? { ...item, completed: !item.completed } : item
+    )
+  )
 }
+
 export function removeShoppingItem(itemId: string) {
-  saveShoppingItems(getShoppingItems().filter((item) => item.id !== itemId))
-}
-export function resetDemoData() {
-  Object.values(KEYS).forEach((key) => localStorage.removeItem(key))
-  getItems()
+  writeShopping(readShopping().filter(item => item.id !== itemId))
 }

@@ -1,0 +1,17 @@
+
+{
+  "name": "amma-pantry-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend API for Amma's Pantry using Cloudflare Workers and D1",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

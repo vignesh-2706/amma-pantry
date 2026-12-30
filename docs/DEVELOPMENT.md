@@ -14,7 +14,12 @@ npm run build
 ```
 
 ## Data storage
-The first run seeds demonstration data into localStorage. The browser keeps the records on that device.
+Inventory and transaction data use the Worker API. For local development, set `VITE_API_BASE_URL=http://127.0.0.1:8787` in `frontend/.env.local` and run the Worker from `backend/`. Shopping-list data is currently stored in browser localStorage on that device.
+
+Never put PINs, PIN hashes, setup secrets or Cloudflare credentials in frontend environment files.
+
+## Production deployment
+Deploy and verify the Worker and remote D1 database first. Then set the GitHub repository Actions variable `VITE_API_BASE_URL` to the deployed HTTPS Worker origin (without a trailing slash) and enable GitHub Pages with GitHub Actions as its source. See the root README and `backend/README.md` for the release checklist.
 
 ## Test scenarios
 1. Add an item not already in inventory.

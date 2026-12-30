@@ -1,38 +1,24 @@
 # Architecture
 
-## Current frontend milestone
-
-```text
-Browser (mobile / tablet / desktop)
-        |
-        v
-Vue 3 + TypeScript + Vite
-        |
-        +---- Pinia stores
-        |
-        +---- Inventory service
-                    |
-                    v
-             Browser localStorage
-```
-
-## Planned cloud architecture
+## Current application architecture
 
 ```text
 Browser / PWA
      |
-     v
-GitHub Pages (static frontend)
+     +---- Vue 3 + TypeScript + Pinia
+     |          |
+     |          +---- Inventory service ----> Cloudflare Worker API ----> D1
+     |          |
+     |          +---- Shopping store --------> Browser localStorage (this device only)
      |
-     v
-Cloudflare Worker (REST API)
-     |
-     v
-Cloudflare D1 (SQLite)
+     +---- GitHub Pages static hosting
 ```
 
-## Why localStorage first?
-It lets us build and test the user experience without configuring cloud infrastructure. It is not the final storage solution: browser storage is device- and browser-specific and is not a backup.
+GitHub Pages hosts only the frontend. `VITE_API_BASE_URL` is compiled into the frontend build and must point to the deployed HTTPS Worker origin. It is public configuration, not a secret.
 
-## Planned API boundary
-The frontend service layer will be switched to Worker API calls in a later milestone. UI components should not call the database directly.
+## Data boundaries
+
+- Inventory, purchases, usage, discard records and history use the Worker API and D1.
+- The shopping list remains in localStorage; it is not shared across browsers or devices.
+- Offline writes are not supported. The service worker may cache same-origin app assets, but must not cache API responses.
+- PIN hashes and setup secrets belong in Worker secrets, never in the frontend or GitHub Pages build.

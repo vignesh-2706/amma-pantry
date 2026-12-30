@@ -14,17 +14,28 @@ const error = ref('')
 const success = ref(false)
 const knownItem = computed(() => store.items.find(item => item.name.toLowerCase() === form.value.name.trim().toLowerCase()))
 watch(() => route.query.item, (value) => { if (typeof value === 'string') form.value.name = value }, {immediate:true})
-function submit() {
+async function submit() {
   error.value=''; success.value=false
   if (!form.value.name.trim()) { error.value='Please enter an item name.'; return }
   if (form.value.quantity <= 0 || !Number.isFinite(form.value.quantity)) { error.value='Quantity must be greater than zero.'; return }
   if (form.value.minimumQuantity < 0) { error.value='Minimum quantity cannot be negative.'; return }
   if (form.value.expiryDate && form.value.expiryDate < form.value.purchaseDate) { error.value='Expiry date cannot be before purchase date.'; return }
-  try {
-    store.purchase({ ...form.value, price:form.value.price ? Number(form.value.price) : undefined, expiryDate:form.value.expiryDate || undefined, notes:form.value.notes || undefined })
-    success.value=true
-    setTimeout(() => router.push('/inventory'), 650)
-  } catch { error.value='Unable to save this purchase. Please try again.' }
+try {
+  await store.purchase({
+    ...form.value,
+    price: form.value.price ? Number(form.value.price) : undefined,
+    expiryDate: form.value.expiryDate || undefined,
+    notes: form.value.notes || undefined,
+  })
+
+  success.value = true
+  setTimeout(() => router.push('/inventory'), 650)
+} catch (err) {
+  error.value =
+    err instanceof Error
+      ? err.message
+      : 'Unable to save this purchase. Please try again.'
+}
 }
 </script>
 <template>
