@@ -9,7 +9,7 @@ import {
 const HOUSEHOLD_ID = 'home-001'
 const MAX_FAILED_ATTEMPTS = 5
 const LOGIN_WINDOW_MS = 15 * 60 * 1000
-const BLOCK_DURATION_MS = 15 * 60 * 1000
+const BLOCK_DURATION_MS = 5 * 60 * 1000
 
 interface SessionRow {
   id: string
@@ -145,6 +145,10 @@ export async function login(
   const failedAttempts = windowExpired
     ? 0
     : attempt?.failed_attempts ?? 0
+  const windowStartedAt =
+    !attempt || windowExpired
+      ? nowIso
+      : attempt.window_started_at
 
   const valid = await verifyPin(pin, env.PANTRY_PIN_HASH)
 
@@ -170,7 +174,7 @@ export async function login(
     `).bind(
       clientKey,
       nextAttempts,
-      windowExpired ? nowIso : attempt!.window_started_at,
+      windowStartedAt,
       blockedUntil
     ).run()
 

@@ -21,4 +21,6 @@ The Worker runs locally at `http://127.0.0.1:8787`. Apply local D1 migrations wi
 
 The Worker currently allows the local frontend origins and `https://vignesh-2706.github.io`. Keep the list restricted to exact origins. The frontend API origin is public configuration; PIN hashes and setup secrets are not.
 
+Login uses a 4-digit PIN. The PIN hash belongs in the `PANTRY_PIN_HASH` Worker secret, not source code or D1 as plaintext. Five failed attempts trigger a 5-minute lockout. Generate a hash locally with `node .\generate-pin.mjs`, then update the Worker secret with `npx wrangler secret put PANTRY_PIN_HASH`.
+
 The shopping-list UI still uses frontend local storage and does not have a D1 API yet.

@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import { ApiError, loginWithPin } from '@/services/api'
 
 const router = useRouter()
+const PIN_LENGTH = 4
 
 const pin = ref('')
 const loading = ref(false)
@@ -14,7 +15,7 @@ const errorType = ref<'incorrect' | 'blocked' | 'general'>('general')
 
 
 function addDigit(digit: string) {
-  if (loading.value || pin.value.length >= 6) return
+  if (loading.value || pin.value.length >= PIN_LENGTH) return
 
   pin.value += digit
   errorMessage.value = ''
@@ -37,12 +38,12 @@ function clearPin() {
 function handleInput(event: Event) {
   const target = event.target as HTMLInputElement
 
-  pin.value = target.value.replace(/\D/g, '').slice(0, 6)
+  pin.value = target.value.replace(/\D/g, '').slice(0, PIN_LENGTH)
   errorMessage.value = ''
 }
 
 async function handleLogin() {
-  if (pin.value.length !== 6 || loading.value) return
+  if (pin.value.length !== PIN_LENGTH || loading.value) return
 
   loading.value = true
   errorMessage.value = ''
@@ -59,7 +60,7 @@ async function handleLogin() {
     if (status === 429 || message.toLowerCase().includes('too many attempts')) {
       errorType.value = 'blocked'
       errorMessage.value =
-        'Too many incorrect attempts. Please wait 15 minutes.'
+        'Too many incorrect attempts. Please wait 5 minutes.'
     } else if (status === 401 || message.toLowerCase().includes('incorrect pin')) {
       errorType.value = 'incorrect'
       errorMessage.value = 'Incorrect PIN. Please try again.'
@@ -106,7 +107,7 @@ async function handleLogin() {
         <div class="welcome-icon">🏡</div>
 
         <h2>Welcome back, Amma!</h2>
-        <p class="instruction">Enter your 6-digit PIN to open your pantry.</p>
+        <p class="instruction">Enter your 4-digit PIN to open your pantry.</p>
 
 
 <div class="pin-input-wrapper">
@@ -115,9 +116,9 @@ async function handleLogin() {
   @input="handleInput"
   type="password"
   inputmode="numeric"
-  maxlength="6"
+  maxlength="4"
   autocomplete="off"
-  placeholder="Enter 6-digit PIN"
+  placeholder="Enter 4-digit PIN"
   class="pin-input"
   :disabled="loading"
 />
@@ -125,7 +126,7 @@ async function handleLogin() {
 
 <div class="pin-display">
   <span
-    v-for="index in 6"
+    v-for="index in PIN_LENGTH"
     :key="index"
     class="pin-dot"
     :class="{ filled: pin.length >= index }"
@@ -195,7 +196,7 @@ async function handleLogin() {
         <button
           type="button"
           class="unlock-button"
-          :disabled="loading || pin.length !== 6"
+          :disabled="loading || pin.length !== PIN_LENGTH"
           @click="handleLogin"
         >
           <span v-if="loading" class="spinner light"></span>

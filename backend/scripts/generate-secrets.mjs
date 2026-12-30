@@ -9,10 +9,10 @@ import { stdin, stdout } from 'node:process';
 const rl = readline.createInterface({ input: stdin, output: stdout });
 
 try {
-  const pin = await rl.question('Enter Amma’s 6-digit PIN: ');
+  const pin = await rl.question('Enter Amma’s 4-digit PIN: ');
 
-  if (!/^\d{6}$/.test(pin)) {
-    throw new Error('PIN must contain exactly 6 digits.');
+  if (!/^\d{4}$/.test(pin)) {
+    throw new Error('PIN must contain exactly 4 digits.');
   }
 
   const iterations = 210000;

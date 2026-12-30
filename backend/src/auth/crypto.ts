@@ -33,7 +33,7 @@ export async function verifyPin(
   pin: string,
   storedHash: string
 ): Promise<boolean> {
-  if (!/^\d{6}$/.test(pin)) return false
+  if (!/^\d{4}$/.test(pin)) return false
 
   try {
     const parts = storedHash.split(':')

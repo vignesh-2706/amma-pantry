@@ -5,10 +5,10 @@ import { stdin, stdout } from 'node:process'
 
 const rl = createInterface({ input: stdin, output: stdout })
 
-const pin = await rl.question('Enter a new six-digit PIN: ')
+const pin = await rl.question('Enter a new four-digit PIN: ')
 
-if (!/^\d{6}$/.test(pin)) {
-  console.error('PIN must contain exactly six digits.')
+if (!/^\d{4}$/.test(pin)) {
+  console.error('PIN must contain exactly four digits.')
   rl.close()
   process.exit(1)
 }
