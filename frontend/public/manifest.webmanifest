@@ -1,0 +1,11 @@
+{
+  "name": "Amma's Pantry",
+  "short_name": "Amma's Pantry",
+  "description": "A simple household inventory companion.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5ed",
+  "theme_color": "#52765a",
+  "icons": []
+}

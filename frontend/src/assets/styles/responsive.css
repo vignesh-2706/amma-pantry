@@ -1,0 +1,8 @@
+@media (max-width: 760px) {
+  .page { padding:22px 16px 100px; }
+  .page-heading { align-items:flex-start; flex-direction:column; }
+  .grid-2, .form-grid { grid-template-columns:1fr; }
+}
+@media (min-width: 761px) {
+  .mobile-nav { display:none !important; }
+}
